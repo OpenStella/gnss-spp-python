@@ -5,8 +5,10 @@ import numpy as np
 
 from gnss.constants import SPEED_OF_LIGHT
 
-GRAVITY = {"G": 3.986005e14, "C": 3.986004418e14}           # m^3/s^2
-ROTATION = {"G": 7.2921151467e-5, "C": 7.292115e-5}         # rad/s
+GRAVITY = {"G": 3.986005e14, "J": 3.986005e14,              # m^3/s^2
+           "C": 3.986004418e14, "E": 3.986004418e14}
+ROTATION = {"G": 7.2921151467e-5, "J": 7.2921151467e-5,     # rad/s
+            "E": 7.2921151467e-5, "C": 7.292115e-5}
 BEIDOU_TIME_OFFSET = 14.0                                   # BeiDou time = GPS time - 14 s
 
 

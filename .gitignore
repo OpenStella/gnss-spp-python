@@ -10,3 +10,9 @@ venv/
 # Editors
 .vscode/
 .idea/
+
+# Personal notes for Claude Code
+CLAUDE.local.md
+
+# Old files, moved aside
+_to_delete/

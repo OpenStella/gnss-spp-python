@@ -2,6 +2,7 @@
 import struct
 
 from gnss.satellites.navigation import NavigationData
+from gnss.satellites.orbit_file import read_orbits
 from gnss.ubx.beidou_nav import BeidouNavDecoder
 from gnss.ubx.gps_nav import GpsNavDecoder
 from gnss.ubx.measurements import MeasurementDecoder
@@ -16,7 +17,7 @@ class Recording:
     # (gnssId, sigId) of the signals that carry GPS LNAV or BeiDou D1
     GPS_LNAV, BEIDOU_D1 = {(0, 0)}, {(3, 0), (3, 2)}
 
-    def __init__(self, path):
+    def __init__(self, path, orbit_file=None):
         self.navigation = NavigationData()
         self._measurements = MeasurementDecoder()
         self._track = ReceiverTrackDecoder()
@@ -25,6 +26,8 @@ class Recording:
         self.epochs = self._measurements.epochs
         self.receiver_track = self._track.fixes
         self.navigation.ionosphere = self._gps.ionosphere
+        for ephemeris in read_orbits(orbit_file) if orbit_file else []:     # Galileo and QZSS
+            self.navigation.add(ephemeris)
 
     def _read(self, reader):
         for message_class, message_id, payload in reader.messages():

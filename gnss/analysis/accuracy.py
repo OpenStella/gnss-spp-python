@@ -25,6 +25,19 @@ class AccuracyAnalysis:
         start = next(f for f in receiver_track if f.fix_type >= 3)
         self.to_enu = enu_rotation(np.radians(start.latitude), np.radians(start.longitude))
 
+    def horizontal_by_time(self, solutions):
+        """Seconds (time of week) and horizontal difference (m)."""
+        checked = [s.tow for s in solutions if round(s.tow) in self.reference]
+        east, north, _ = self.errors(solutions).T
+        return np.array(checked), np.hypot(east, north)
+
+    def track(self, solutions):
+        """East and North (m) from the first point of the receiver's own track."""
+        origin = self.reference[min(self.reference)]
+        ours = np.array([self.to_enu @ (s.position - origin) for s in solutions if round(s.tow) in self.reference])
+        receiver = np.array([self.to_enu @ (self.reference[t] - origin) for t in sorted(self.reference)])
+        return ours[:, :2], receiver[:, :2]
+
     def errors(self, solutions):
         """East, North, Up error (m) for every epoch that has a reference."""
         return np.array([self.to_enu @ (s.position - self.reference[round(s.tow)])

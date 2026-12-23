@@ -5,7 +5,7 @@ import csv
 def print_table(accuracies):
     print(f"\n{'method':22}{'solved':>8}{'H median':>10}{'H 95 %':>8}{'V 95 %':>8}")
     for name, a in accuracies.items():
-        print(f"{name:22}{a.solved:7.0f}%{a.horizontal_median:10.2f}{a.horizontal_95:8.1f}{a.vertical_95:8.1f}")
+        print(f"{name:22}{a.solved:7.0f}%{a.horizontal_median:10.2f}{a.horizontal_95:8.2f}{a.vertical_95:8.2f}")
 
 
 def save_track(solutions, path):

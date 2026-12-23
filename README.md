@@ -1,34 +1,62 @@
 # GNSS single point positioning in Python
 
-Calculates a walking track from a raw u-blox recording (GPS L1 C/A + BeiDou B1I).
-Everything from the raw `.ubx` file to the accuracy table is our own Python code.
-The only library is numpy. Course project for SE5227 Satellite Navigation.
+Calculates a walking track from a raw u-blox recording with four satellite systems:
+GPS L1 C/A, BeiDou B1I, Galileo E1 and QZSS L1 C/A. Decoding, corrections, positioning, checks and
+plots are our own Python code. The libraries are numpy and matplotlib (only for the plots).
+Course project for SE5227 Satellite Navigation.
 
 ## Results
 
-A 32-minute walk on campus with trees and buildings, 1,945 epochs. Errors are measured
-against the receiver's own dual-frequency track.
+A 32-minute walk on campus with trees and buildings, 1,945 seconds. The numbers are differences to
+the receiver's own dual-frequency track, in 1,728 seconds where the receiver reports an error below 3 m.
+There is no surveyed point, so this is not the error to the true position.
 
-| Method | Horizontal error, 95 % | Vertical error, 95 % |
+| Method | Result name | Horizontal, 95 % | Vertical, 95 % |
+|---|---|---|---|
+| Weighted least squares, GPS only | gps_only | 21.0 m | 42.2 m |
+| + BeiDou, Galileo, QZSS | four_systems | 19.1 m | 33.8 m |
+| + weights from the signal strength (C/N0) | signal_weights | 6.8 m | 12.2 m |
+| + RAIM | signal_weights_raim | 5.4 m | 10.4 m |
+| Kalman filter, pseudorange only | kalman_pseudorange | 4.8 m | 7.8 m |
+| Kalman filter + Doppler | kalman_doppler | 4.0 m | 5.5 m |
+| **+ C/N0 mask, 30 dB-Hz (final method)** | final | **3.75 m** | **4.25 m** |
+
+Tested, but not used in the final method:
+
+| Test | Result name | Horizontal, 95 % |
 |---|---|---|
-| Weighted least squares, GPS only | 14.6 m | 24.8 m |
-| + BeiDou | 9.9 m | 19.4 m |
-| + C/N0 mask and RAIM | 7.1 m | 14.2 m |
-| Extended Kalman filter with Doppler | **4.6 m** | **8.5 m** |
+| Ordinary least squares, equal weights | equal_weights | 21.8 m |
+| Weights from the elevation | elevation_weights | 19.2 m |
+| RAIM + Hatch filter | hatch_smoothing | 5.4 m |
+| Kalman filter + Doppler + ZUPT | kalman_doppler_zupt | 4.0 m |
 
-Our baseline agrees with RTKLIB 2.4.3 b34 to 8 cm (median, horizontal).
+With the same settings, 95 % of our positions are within 1.8 cm of RTKLIB (EX 2.5.1).
 
 ## Run
 
-    pip install numpy
-    python3 main.py                     # all results, about 1 minute
+    pip install -r requirements.txt
+    python3 main.py                     # all results and plots, about 2 minutes
     python3 tests/check_decoder.py      # compare our decoder with RTKLIB convbin
+
+## Plots
+
+`main.py` saves these in `results/figures/`:
+
+| File | Shows | Slide |
+|---|---|---|
+| measurement_statistics.png | pseudorange, Doppler, carrier phase, C/N0 | A11 |
+| sky.png | all satellites above us at one moment | 3. Check measurements |
+| rtklib_check.png | distance to RTKLIB, with and without the two bugs | 8. Verify code, A10 |
+| improvement.png | 95 % limit after each step | 9. Compare with receiver |
+| track.png | our track and the receiver's own track | 10. Explain errors |
+| difference_over_time.png | where the differences are large | 10. Explain errors |
 
 ## Structure
 
     main.py                     runs all the steps in order
     data/campus.ubx             our recording (zedf9p_campus_20261216_164440.ubx)
-    results/                    one CSV track per method
+    data/galileo_qzss.nav       Galileo and QZSS orbits, converted from our recording by RTKLIB convbin
+    results/                    one CSV track per method, and the figures
     gnss/
       config.py                 the settings of every experiment
       constants.py
@@ -42,6 +70,7 @@ Our baseline agrees with RTKLIB 2.4.3 b34 to 8 cm (median, horizontal).
         recording.py              Recording: gives each message to the right decoder
       satellites/               2. SATELLITES
         ephemeris.py              Ephemeris: Kepler orbit, clock, relativity, TGD
+        orbit_file.py             read the Galileo and QZSS orbits
         navigation.py             NavigationData: choose the right orbit for each epoch
       corrections/              3. CORRECTIONS
         coordinates.py            ECEF, latitude/longitude, East-North-Up, Sagnac
@@ -54,23 +83,11 @@ Our baseline agrees with RTKLIB 2.4.3 b34 to 8 cm (median, horizontal).
         stops.py                  StopDetector: when to use ZUPT
         solution.py               Solution, DOP
       analysis/                 5. ANALYSIS
-        accuracy.py               errors against the receiver's own track
-        export.py                 accuracy table and CSV files
-    tests/                      decoder check; the convbin files are used only here
+        statistics.py             numbers about the measurements, what the checks remove
+        verification.py           comparison with RTKLIB
+        accuracy.py               differences to the receiver's own track
+        plots.py                  all figures
+        export.py                 result table and CSV files
+    tests/                      decoder check; reference files from RTKLIB
 
-## Methods
-
-| Method | Result name | Class | Lesson |
-|---|---|---|---|
-| 1 Gauss-Newton WLS, GPS only | gps_only | SppSolver | 7, 9.3 |
-| 2 GPS + BeiDou (baseline) | baseline | SppSolver | 7.6, 9.3 |
-| 3 WLS without Klobuchar | no_ionosphere | SppSolver | 8.4 |
-| 4 Ordinary least squares | equal_weights | SppSolver | 7.3 |
-| 7 C/N0 mask | signal_mask | SppSolver | 8.6 |
-| 8 C/N0 mask + RAIM | mask_raim | SppSolver | 7.6 |
-| 9 Hatch filter | hatch_smoothing | HatchFilter | 10.1 |
-| 10 EKF, pseudorange only | kalman_pseudorange | KalmanPositioner | 11.1 |
-| 11 EKF + Doppler | kalman_doppler | KalmanPositioner | 5.6, 11.1 |
-| 12 EKF + Doppler + ZUPT | kalman_doppler_zupt | KalmanPositioner, StopDetector | 11.3 |
-
-Methods 5 (GLONASS) and 6 (ionosphere-free) were run in RTKLIB 2.4.3 b34, not in this code.
+GLONASS and the ionosphere-free combination (slide A4) were tested separately and are not in this code.

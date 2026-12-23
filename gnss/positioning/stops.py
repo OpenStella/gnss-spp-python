@@ -3,7 +3,6 @@ import numpy as np
 
 from gnss.corrections.coordinates import ecef_to_geodetic, enu_rotation
 from gnss.positioning.observation import ObservationModel
-from gnss.positioning.spp import SppSolver
 
 
 class StopDetector:
@@ -11,18 +10,15 @@ class StopDetector:
 
     def __init__(self, navigation, settings, stop_speed, stop_seconds):
         self.model = ObservationModel(navigation, settings)
-        self.solver = SppSolver(navigation, settings)
         self.stop_speed, self.stop_seconds = stop_speed, stop_seconds
 
-    def detect(self, epochs):
-        """One True/False per epoch."""
-        slow = [self._is_slow(epoch) for epoch in epochs]
-        return self._long_runs(slow)
+    def detect(self, epochs, wls):
+        """The seconds (rounded time of week) when we stood still."""
+        by_time = {round(e.tow): e for e in epochs}
+        slow = [self._is_slow(by_time[round(s.tow)], s) for s in wls]
+        return {round(s.tow) for s, still in zip(wls, self._long_runs(slow)) if still}
 
-    def _is_slow(self, epoch):
-        solution = self.solver.solve(epoch)
-        if solution is None:
-            return False
+    def _is_slow(self, epoch, solution):
         states = self.model.satellite_states(epoch, with_velocity=True)
         velocity = self._doppler_velocity(self.model.sights(states, solution.position, epoch.tow))
         if velocity is None:

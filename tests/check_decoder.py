@@ -1,4 +1,4 @@
-"""Check our .ubx decoder against RTKLIB's convbin, number by number.
+"""Check our .ubx decoder against RTKLIB's convbin, number by number (GPS and BeiDou).
 
 Run:  python3 tests/check_decoder.py
 """
@@ -22,8 +22,9 @@ def check_measurements(ours, theirs):
     assert len(ours) == len(theirs), "different number of epochs"
     count, worst = 0, {"P": 0.0, "D": 0.0, "SNR": 0.0}
     for mine, (_, tow, satellites) in zip(ours, theirs):
-        assert abs(mine.tow - tow) < 1e-3 and set(mine.satellites) == set(satellites), f"epoch {tow} differs"
-        for name, m in mine.satellites.items():
+        ours_gc = {name: m for name, m in mine.satellites.items() if name[0] in "GC"}
+        assert abs(mine.tow - tow) < 1e-3 and set(ours_gc) == set(satellites), f"epoch {tow} differs"
+        for name, m in ours_gc.items():
             count += 1
             for key, value in (("P", m.pseudorange), ("D", m.doppler), ("SNR", m.snr)):
                 worst[key] = max(worst[key], abs(value - satellites[name][key]))

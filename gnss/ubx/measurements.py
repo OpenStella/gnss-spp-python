@@ -24,8 +24,8 @@ class Epoch:
 
 class MeasurementDecoder:
     MESSAGE = (0x02, 0x15)
-    # (gnssId, sigId) -> system letter. We use GPS L1 C/A and BeiDou B1I (D1 and D2)
-    SIGNALS = {(0, 0): "G", (3, 0): "C", (3, 1): "C"}
+    # (gnssId, sigId) -> system letter: GPS L1 C/A, BeiDou B1I, Galileo E1, QZSS L1 C/A
+    SIGNALS = {(0, 0): "G", (3, 0): "C", (3, 1): "C", (2, 0): "E", (2, 1): "E", (5, 0): "J"}
     PSEUDORANGE_OK, PHASE_OK, HALF_CYCLE_REMOVED = 1, 2, 8  # bits of the tracking status
     MAX_PHASE_NOISE = 5         # unit 0.004 cycles, so 0.02 cycles; noisier phase is not used
 

@@ -3,7 +3,7 @@ from gnss.satellites.ephemeris import seconds_between
 
 
 class NavigationData:
-    MAX_AGE = {"G": 7200.0, "C": 21600.0}       # s, how far from toe an orbit may be used
+    MAX_AGE = 7200.0                            # s, an orbit may be used up to 2 hours from toe
 
     def __init__(self):
         self.ephemerides = {}                   # {satellite: [Ephemeris, ...]}
@@ -22,6 +22,6 @@ class NavigationData:
         candidates = []
         for eph in self.ephemerides.get(satellite, []):
             age = abs(seconds_between(eph.system_time(tow), eph.toe))
-            if eph.health == 0 and age <= self.MAX_AGE[satellite[0]]:
+            if eph.health == 0 and age <= self.MAX_AGE:
                 candidates.append((age, eph))
         return min(candidates, key=lambda c: c[0])[1] if candidates else None
