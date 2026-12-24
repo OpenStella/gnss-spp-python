@@ -9,6 +9,7 @@ import numpy as np
 
 from gnss.constants import EARTH_ROTATION, SPEED_OF_LIGHT
 from gnss.corrections.coordinates import ecef_to_geodetic, enu_rotation
+from gnss.positioning.backward import FilterStep, backward_pass
 from gnss.positioning.observation import ObservationModel
 from gnss.positioning.solution import Solution
 from gnss.positioning.stops import StopDetector
@@ -36,6 +37,11 @@ class ExtendedKalmanFilter:
         Q[CLOCK, CLOCK] = Q[DRIFT, DRIFT] = dt
         self.x = F @ self.x
         self.P = F @ self.P @ F.T + Q
+        self.prediction = F, self.x, self.P                     # kept for the backward pass
+
+    def step(self):
+        """Prediction and result of this second, for the backward pass."""
+        return FilterStep(*self.prediction, self.x, self.P)
 
     def inside_gate(self, H, innovation, variance, gate):
         """True for each measurement that is less than `gate` sigma from the prediction."""
@@ -76,7 +82,7 @@ class KalmanPositioner:
         """`wls` = the weighted least squares solutions of the same epochs."""
         first = next(s for s in wls if s.satellites >= self.MIN_START_SATELLITES)
         still = self.stops.detect(epochs, wls) if self.options.use_zupt else set()
-        filter_, last_tow, solutions = self._start(first), first.tow, []
+        filter_, last_tow, seconds, steps = self._start(first), first.tow, [], []
         for epoch in (e for e in epochs if e.tow >= first.tow):
             filter_.predict(epoch.tow - last_tow)
             last_tow = epoch.tow
@@ -84,8 +90,10 @@ class KalmanPositioner:
             standing = round(epoch.tow) in still
             if standing:
                 filter_.zero_velocity_update(self.options.zupt_noise)
-            solutions.append(self._solution(epoch, filter_, used, standing))
-        return solutions
+            seconds.append((epoch, used, standing))
+            steps.append(filter_.step())
+        states = backward_pass(steps) if self.options.use_backward else [step.x for step in steps]
+        return [self._solution(epoch, x, used, standing) for x, (epoch, used, standing) in zip(states, seconds)]
 
     def _start(self, wls):
         gps = wls.clocks["G"]
@@ -133,8 +141,7 @@ class KalmanPositioner:
         predicted = (velocity - x[VELOCITY]) @ sight.direction + x[DRIFT] - sight.state.clock_drift
         return h, sight.state.range_rate - predicted, 0.03**2 + 30 * 10**(-sight.state.snr / 10)
 
-    def _solution(self, epoch, filter_, used, standing):
-        x = filter_.x
+    def _solution(self, epoch, x, used, standing):
         lat, lon, _ = ecef_to_geodetic(x[POSITION])
         east, north, _ = enu_rotation(lat, lon) @ x[VELOCITY]
         clocks = {"G": x[CLOCK]} | {s: x[CLOCK] + x[FIRST_OFFSET + k] for k, s in enumerate(self.others)}

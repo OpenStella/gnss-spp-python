@@ -17,6 +17,7 @@ class Solution:
     speed: float = float("nan")                 # m/s, Kalman filter only
     standing_still: bool = False
     used: tuple = ()                            # names of the satellites
+    signal: float = float("nan")                # mean C/N0 of the satellites, dB-Hz
 
     @property
     def geodetic(self):

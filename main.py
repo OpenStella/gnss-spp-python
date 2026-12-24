@@ -7,6 +7,7 @@ from pathlib import Path
 from gnss.analysis.accuracy import AccuracyAnalysis
 from gnss.analysis.export import print_table, save_track
 from gnss.analysis.plots import Plotter
+from gnss.analysis.quality import QualityAnalysis, print_quality
 from gnss.analysis.statistics import MeasurementStatistics, count_removed, print_checks
 from gnss.analysis.verification import horizontal_distances, print_check, read_rtklib
 from gnss.config import FINAL_WLS, KALMAN_EXPERIMENTS, RTKLIB_EXPERIMENTS, SPP_EXPERIMENTS
@@ -25,6 +26,10 @@ IMPROVEMENT_STEPS = {
     "kalman_doppler": "Kalman filter + Doppler",
     "final": "+ C/N₀ mask, 30 dB-Hz",
 }
+
+# the same for the plot of the 43 seconds when we stood still
+STANDING_STILL = {"signal_weights_raim": "Least squares + RAIM", "kalman_pseudorange": "Kalman filter, distances only",
+                  "final": "Final method"}
 
 
 def main():
@@ -76,7 +81,16 @@ def main():
     for name, solutions in results.items():
         save_track(solutions, FOLDER / "results" / f"{name}.csv")
 
-    # 8. Plots
+    # 8. Why are we wrong, and how far can we trust the numbers?
+    quality = QualityAnalysis(recording.receiver_track, wls)
+    differences = analysis.horizontal_by_time(results["final"])
+    causes = quality.causes(differences)
+    every_fix = AccuracyAnalysis(recording.receiver_track, len(epochs), max_error=float("inf"))
+    limits = quality.limits_by_reference(*every_fix.horizontal_by_time(results["final"]))
+    still = {label: quality.standing_still(results[name]) for name, label in STANDING_STILL.items()}
+    print_quality(causes, limits, still)
+
+    # 9. Plots
     print()
     plot = Plotter(FOLDER / "results" / "figures")
     plot.measurement_statistics(statistics)
@@ -86,7 +100,11 @@ def main():
     plot.improvement(accuracies, IMPROVEMENT_STEPS)
     plot.track(*analysis.track(results["final"]))
     plot.difference_over_time({"Weighted least squares": analysis.horizontal_by_time(results["signal_weights"]),
-                               "Final method": analysis.horizontal_by_time(results["final"])})
+                               "Final method": differences})
+    plot.causes(*causes)
+    plot.reference_limits(limits)
+    plot.standing_still(still)
+    plot.track_differences(analysis.track(results["final"])[0], *differences)
 
 
 if __name__ == "__main__":

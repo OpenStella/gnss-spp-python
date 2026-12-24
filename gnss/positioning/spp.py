@@ -123,4 +123,5 @@ class SppSolver:
         clocks = {self.settings.systems[c - 3]: fit.unknowns[c] for c in fit.columns[3:]}
         return Solution(epoch.tow, fit.unknowns[:3].copy(), clocks, len(fit.sights),
                         dilution_of_precision(fit), " ".join(removed),
-                        used=tuple(s.state.name for s in fit.sights))
+                        used=tuple(s.state.name for s in fit.sights),
+                        signal=float(np.mean([s.state.snr for s in fit.sights])))

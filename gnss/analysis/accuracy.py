@@ -17,11 +17,11 @@ class Accuracy:
 class AccuracyAnalysis:
     MAX_REFERENCE_ERROR = 3.0   # m, only compare where the receiver trusts itself
 
-    def __init__(self, receiver_track, epoch_count):
+    def __init__(self, receiver_track, epoch_count, max_error=MAX_REFERENCE_ERROR):
         self.epoch_count = epoch_count
         self.reference = {round(f.tow): geodetic_to_ecef(np.radians(f.latitude), np.radians(f.longitude), f.height)
                           for f in receiver_track
-                          if f.fix_type >= 3 and f.accuracy < self.MAX_REFERENCE_ERROR}
+                          if f.fix_type >= 3 and f.accuracy < max_error}
         start = next(f for f in receiver_track if f.fix_type >= 3)
         self.to_enu = enu_rotation(np.radians(start.latitude), np.radians(start.longitude))
 

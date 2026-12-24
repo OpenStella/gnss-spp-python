@@ -33,6 +33,7 @@ class FilterSettings:
     snr_mask: float = 0.0               # dB-Hz, 0 = off
     use_doppler: bool = True
     use_zupt: bool = False              # zero-velocity update when standing still
+    use_backward: bool = False          # after the walk, go back and use the future too (RTS smoother)
     gate: float = 4.0                   # reject a measurement beyond 4 sigma
     zupt_noise: float = 0.02            # m/s
     stop_speed: float = 0.2             # m/s, slower than this = standing still ...
@@ -44,6 +45,7 @@ KALMAN_EXPERIMENTS = {
     "kalman_doppler": FilterSettings(),
     "kalman_doppler_zupt": FilterSettings(use_zupt=True),
     "final": FilterSettings(snr_mask=30.0),
+    "final_backward": FilterSettings(snr_mask=30.0, use_backward=True),     # extra test
 }
 
 # slide "8. Verify code" and A10: the same calculation as RTKLIB, and with our two old bugs

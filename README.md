@@ -29,14 +29,23 @@ Tested, but not used in the final method:
 | Weights from the elevation | elevation_weights | 19.2 m |
 | RAIM + Hatch filter | hatch_smoothing | 5.4 m |
 | Kalman filter + Doppler + ZUPT | kalman_doppler_zupt | 4.0 m |
+| Final method + backward pass (RTS smoother) | final_backward | 3.6 m, but vertical is worse: 4.25 → 4.65 m |
 
 With the same settings, 95 % of our positions are within 1.8 cm of RTKLIB (EX 2.5.1).
+
+How far can we trust 3.75 m? `main.py` prints these too:
+
+- The difference follows the signal strength (r = -0.45) more than the satellite geometry (PDOP, r = 0.21).
+  This comes from the rooftop. Without it both links are about equally weak (-0.30 and 0.34).
+- 3.75 m is for the seconds where the receiver reports an error below 3 m. With every second: 6.76 m.
+- Standing still for 43 s, East / North / Up scatter is 0.59 / 0.54 / 0.42 m (least squares: 1.51 / 1.14 / 4.86 m).
 
 ## Run
 
     pip install -r requirements.txt
     python3 main.py                     # all results and plots, about 2 minutes
     python3 tests/check_decoder.py      # compare our decoder with RTKLIB convbin
+    python3 tests/check_backward.py     # compare the backward pass with one big least-squares fit
 
 ## Plots
 
@@ -50,6 +59,10 @@ With the same settings, 95 % of our positions are within 1.8 cm of RTKLIB (EX 2.
 | improvement.png | 95 % limit after each step | 9. Compare with receiver |
 | track.png | our track and the receiver's own track | 10. Explain errors |
 | difference_over_time.png | where the differences are large | 10. Explain errors |
+| signal_or_geometry.png | difference against C/N0 and against PDOP | 10. Explain errors, A16 |
+| track_differences.png | where and when we are far from the receiver | 10. Explain errors |
+| reference_limits.png | 95 % value for other limits of the reference | A7, A16 |
+| standing_still.png | scatter while we stood still | A16 |
 
 ## Structure
 
@@ -80,12 +93,14 @@ With the same settings, 95 % of our positions are within 1.8 cm of RTKLIB (EX 2.
         spp.py                    SppSolver: Gauss-Newton WLS, chi-square test, RAIM
         smoothing.py              HatchFilter: carrier-smoothed pseudorange
         kalman.py                 ExtendedKalmanFilter, KalmanPositioner
+        backward.py               backward pass after the walk (RTS smoother), extra test
         stops.py                  StopDetector: when to use ZUPT
         solution.py               Solution, DOP
       analysis/                 5. ANALYSIS
         statistics.py             numbers about the measurements, what the checks remove
         verification.py           comparison with RTKLIB
         accuracy.py               differences to the receiver's own track
+        quality.py                causes of the differences, trust in the numbers
         plots.py                  all figures
         export.py                 result table and CSV files
     tests/                      decoder check; reference files from RTKLIB

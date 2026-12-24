@@ -136,3 +136,54 @@ class Plotter:
         ax.set(ylabel="Horizontal difference (m)", title="Difference to the receiver's own track", ylim=(0, None))
         ax.legend(frameon=False)
         self._save(figure, "difference_over_time")
+
+    # ------------------------------------------------------- causes and limits
+    def causes(self, signal, pdop, difference):
+        """Does the difference follow the signal strength or the satellite geometry?"""
+        figure, axes = plt.subplots(1, 2, figsize=(14, 5.4), layout="constrained", sharey=True)
+        for ax, x, color, name, label in (
+                (axes[0], signal, GREEN, "Signal strength", "Mean C/N₀ of the satellites (dB-Hz)"),
+                (axes[1], pdop, ORANGE, "Satellite geometry", "PDOP")):
+            ax.plot(x, difference, "o", ms=4, color=color, alpha=0.35, mew=0)
+            ax.set(xlabel=label, title=f"{name}: r = {np.corrcoef(x, difference)[0, 1]:.2f}".replace("-", "−"))
+            ax.margins(0.04)
+        axes[0].set_ylabel("Horizontal difference (m)")
+        self._save(figure, "signal_or_geometry")
+
+    def reference_limits(self, limits):
+        """`limits` = [(limit in m, seconds, 95 % value)]"""
+        figure, ax = plt.subplots(figsize=(12, 4.2), layout="constrained")
+        names = [("every second with a fix" if np.isinf(limit) else f"below {limit} m") + f" ({n:,} s)"
+                 for limit, n, _ in limits]
+        self._bars(ax, names, [value for *_, value in limits], [GREEN, GREY, GREY, ORANGE], "{:.2f} m")
+        ax.set_title("95 % value, for the seconds where the receiver reports an error ...")
+        self._save(figure, "reference_limits")
+
+    def standing_still(self, still):
+        """`still` = {label: East, North, Up around the mean position}"""
+        figure, axes = plt.subplots(1, len(still), figsize=(14, 4.9), layout="constrained", sharex=True, sharey=True)
+        for ax, (label, enu), color in zip(axes, still.items(), (ORANGE, BLUE, GREEN)):
+            ax.plot(enu[:, 0], enu[:, 1], "o", ms=6, color=color, alpha=0.6, mew=0)
+            east, north, _ = enu.std(axis=0, ddof=1)
+            ax.set(aspect="equal", xlabel="East (m)")
+            ax.set_title(f"{label}\nSTD East {east:.2f} m, North {north:.2f} m", fontsize=14)
+            ax.margins(0.08)
+        axes[0].set_ylabel("North (m)")
+        self._save(figure, "standing_still")
+
+    def track_differences(self, track, tow, difference):
+        """Where (left) and when (right) are we far from the receiver?"""
+        classes = [(0, 2, GREEN, "o", "below 2 m"), (2, 5, "#b8901a", "s", "2 to 5 m"),
+                   (5, np.inf, "#b3261e", "^", "above 5 m")]
+        figure, (left, right) = plt.subplots(1, 2, figsize=(14, 7), layout="constrained", width_ratios=[1, 2.2])
+        for low, high, color, marker, label in classes:
+            chosen = (difference >= low) & (difference < high)
+            left.plot(*track[chosen].T, marker, ms=5, color=color, mew=0)
+            right.plot(tow[chosen], difference[chosen], marker, ms=5, color=color, mew=0,
+                       label=f"{label}: {100 * chosen.mean():.0f} % of the seconds")
+        left.set(aspect="equal", xlabel="East (m)", ylabel="North (m)", title="Where")
+        ticks = np.arange(np.ceil(tow[0] / 300) * 300 + 18, tow[-1], 300)
+        right.set_xticks(ticks, [local_time(t)[:5] for t in ticks])
+        right.set(ylabel="Horizontal difference (m)", title="When", ylim=(-0.3, None))
+        right.legend(frameon=False, markerscale=1.8)
+        self._save(figure, "track_differences")
